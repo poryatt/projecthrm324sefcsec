@@ -1,0 +1,72 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+class RolesAndPermissionsSeeder extends Seeder
+{
+    /**
+     * Least-privilege roles for the prototype.
+     *
+     * @var array<string, list<string>>
+     */
+    private array $roles = [
+        'owner' => [
+            'organization.view', 'organization.manage',
+            'employees.view', 'employees.manage',
+            'contracts.view', 'contracts.manage', 'contracts.approve',
+            'allowances.view', 'allowances.manage',
+            'attendance.view', 'attendance.manage',
+            'time.view', 'time.manage',
+            'company.manage', 'audit.view',
+            'users.view', 'users.manage',
+        ],
+        'accountant' => [
+            'organization.view', 'employees.view',
+            'contracts.view', 'allowances.view',
+            'attendance.view',
+            'time.view',
+            'audit.view',
+        ],
+        'hr' => [
+            'organization.view', 'employees.view', 'employees.manage',
+            'contracts.view', 'contracts.manage',
+            'allowances.view', 'allowances.manage',
+            'attendance.view', 'attendance.manage',
+            'time.view', 'time.manage',
+        ],
+    ];
+
+    public function run(): void
+    {
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        $permissions = [
+            'organization.view', 'organization.manage',
+            'employees.view', 'employees.manage',
+            'contracts.view', 'contracts.manage', 'contracts.approve',
+            'allowances.view', 'allowances.manage',
+            'attendance.view', 'attendance.manage',
+            'time.view', 'time.manage',
+            'company.manage', 'audit.view',
+            'users.view', 'users.manage',
+        ];
+
+        foreach ($permissions as $permission) {
+            Permission::findOrCreate($permission, 'web');
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+
+        foreach ($this->roles as $role => $granted) {
+            $model = Role::findOrCreate($role, 'web');
+            $model->syncPermissions($granted);
+        }
+
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+}

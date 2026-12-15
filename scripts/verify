@@ -1,0 +1,62 @@
+#!/usr/bin/env sh
+# Local verification for the Phase 0 scaffold.
+# This does not prove MySQL 8.4 or Apache parity.
+set -eu
+
+cd "$(dirname "$0")/.."
+
+echo "== environment =="
+php -v | head -n 1
+composer --version | head -n 1
+
+echo "== local assets =="
+for asset in \
+    public/vendor/bootstrap/bootstrap.rtl.min.css \
+    public/vendor/bootstrap/bootstrap.bundle.min.js \
+    public/fonts/vazirmatn/Vazirmatn-variable.woff2 \
+    public/fonts/vazirmatn/OFL.txt \
+    public/vendor/alpinejs/alpine.min.js \
+    public/vendor/chart.js/chart.umd.min.js \
+    public/css/app.css
+do
+    if [ ! -s "$asset" ]; then
+        echo "MISSING: $asset" >&2
+        exit 1
+    fi
+    echo "ok: $asset"
+done
+
+echo "== typography =="
+font=public/fonts/vazirmatn/Vazirmatn-variable.woff2
+[ "$(head -c 4 "$font")" = "wOF2" ] || { echo "BAD: $font is not a WOFF2 file" >&2; exit 1; }
+[ "$(wc -c < "$font")" -gt 50000 ] || { echo "BAD: $font is unexpectedly small" >&2; exit 1; }
+grep -q '@font-face' public/css/app.css || { echo "BAD: missing @font-face" >&2; exit 1; }
+grep -q 'font-display: swap' public/css/app.css || { echo "BAD: missing font-display: swap" >&2; exit 1; }
+grep -q 'fonts/vazirmatn/Vazirmatn-variable.woff2' resources/views/layouts/app.blade.php || { echo "BAD: font preload missing" >&2; exit 1; }
+grep -q 'Vazirmatn' public/css/app.css || { echo "BAD: Vazirmatn missing from CSS" >&2; exit 1; }
+echo "ok: local Vazirmatn WOFF2, @font-face, preload"
+
+echo "== g1 templates =="
+[ -x scripts/g1-count ] || { echo "MISSING: executable scripts/g1-count" >&2; exit 1; }
+tracker_fields="$(awk -F '\t' '{print NF}' docs/validation/G1_TRACKER.tsv | sort -u | tr '\n' ' ')"
+coding_fields="$(awk -F ',' '{print NF}' docs/validation/G1_CODING_SHEET.csv | sort -u | tr '\n' ' ')"
+[ "$tracker_fields" = "17 " ] || { echo "BAD: G1_TRACKER.tsv field counts: $tracker_fields (want 17)" >&2; exit 1; }
+[ "$coding_fields" = "17 " ] || { echo "BAD: G1_CODING_SHEET.csv field counts: $coding_fields (want 17)" >&2; exit 1; }
+echo "ok: G1 templates (17 fields per row)"
+
+echo "== dev services helper =="
+[ -x scripts/dev-services ] || { echo "MISSING: executable scripts/dev-services" >&2; exit 1; }
+sh -n scripts/g1-count
+sh -n scripts/dev-services
+echo "ok: scripts/g1-count and scripts/dev-services syntax"
+
+echo "== tests =="
+php artisan test
+
+echo "== style =="
+vendor/bin/pint --test
+
+echo "== dependency audit =="
+composer audit
+
+echo "verify: all local checks passed"
